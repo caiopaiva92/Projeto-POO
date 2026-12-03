@@ -62,4 +62,16 @@ static_assert(std::is_base_of_v<std::vector<std::unique_ptr<poo::Produto>>, poo:
 static_assert(!std::is_convertible_v<poo::Estoque*, std::vector<std::unique_ptr<poo::Produto>>*>,
               "Estoque nao pode converter para vector: a heranca tem de ser privada");
 
+static_assert(std::is_base_of_v<poo::ContadorDeInstancias<poo::MedicamentoIsento>,
+                                poo::MedicamentoIsento>,
+              "MedicamentoIsento tem de herdar de ContadorDeInstancias<MedicamentoIsento>");
+static_assert(std::is_base_of_v<poo::ContadorDeInstancias<poo::MedicamentoSobPrescricao>,
+                                poo::MedicamentoSobPrescricao>,
+              "MedicamentoSobPrescricao tem de herdar de ContadorDeInstancias<MedicamentoSobPrescricao>");
+static_assert(std::is_base_of_v<poo::ContadorDeInstancias<poo::MedicamentoControlado>,
+                                poo::MedicamentoControlado>,
+              "MedicamentoControlado tem de herdar de ContadorDeInstancias<MedicamentoControlado>");
+static_assert(!std::has_virtual_destructor_v<poo::ContadorDeInstancias<poo::MedicamentoIsento>>,
+              "ContadorDeInstancias nao pode ter destrutor virtual: nao e usado por ponteiro");
+
 #endif 
