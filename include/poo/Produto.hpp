@@ -18,6 +18,7 @@ public:
     virtual bool dispensar(int qtd, const std::string& receita) = 0;
     virtual std::string tarja() const = 0;
     virtual std::string condicaoDeVenda() const = 0;
+    virtual bool exigeReceita() const = 0;
 
     std::string ficha() const;
 

@@ -4,26 +4,16 @@
 
 namespace poo {
 
-int MedicamentoSobPrescricao::vivos_ = 0;
-int MedicamentoSobPrescricao::criados_ = 0;
-
 MedicamentoSobPrescricao::MedicamentoSobPrescricao(std::string nome,
                                                    std::string principioAtivo,
                                                    int quantidade, double preco,
                                                    std::string lote, std::string validade)
     : Produto(std::move(nome), std::move(principioAtivo), quantidade, preco,
-              std::move(lote), std::move(validade)) {
-    ++vivos_;
-    ++criados_;
-}
-
-MedicamentoSobPrescricao::~MedicamentoSobPrescricao() {
-    --vivos_;
-}
+              std::move(lote), std::move(validade)) {}
 
 bool MedicamentoSobPrescricao::dispensar(int qtd, const std::string& receita) {
     if (receita.empty()) {
-        return false;  // sem receita, nao dispensa
+        return false;  
     }
     return retirar(qtd);
 }
@@ -36,7 +26,8 @@ std::string MedicamentoSobPrescricao::condicaoDeVenda() const {
     return "venda com receita (sem retencao)";
 }
 
-int MedicamentoSobPrescricao::vivos() { return vivos_; }
-int MedicamentoSobPrescricao::criados() { return criados_; }
+bool MedicamentoSobPrescricao::exigeReceita() const {
+    return true;
+}
 
 } 

@@ -4,21 +4,11 @@
 
 namespace poo {
 
-int MedicamentoIsento::vivos_ = 0;
-int MedicamentoIsento::criados_ = 0;
-
 MedicamentoIsento::MedicamentoIsento(std::string nome, std::string principioAtivo,
                                      int quantidade, double preco,
                                      std::string lote, std::string validade)
     : Produto(std::move(nome), std::move(principioAtivo), quantidade, preco,
-              std::move(lote), std::move(validade)) {
-    ++vivos_;
-    ++criados_;
-}
-
-MedicamentoIsento::~MedicamentoIsento() {
-    --vivos_;
-}
+              std::move(lote), std::move(validade)) {}
 
 bool MedicamentoIsento::dispensar(int qtd, const std::string& /*receita*/) {
     // MIP: a receita nao e exigida
@@ -33,7 +23,8 @@ std::string MedicamentoIsento::condicaoDeVenda() const {
     return "venda sem receita";
 }
 
-int MedicamentoIsento::vivos() { return vivos_; }
-int MedicamentoIsento::criados() { return criados_; }
+bool MedicamentoIsento::exigeReceita() const {
+    return false;
+}
 
 } 
