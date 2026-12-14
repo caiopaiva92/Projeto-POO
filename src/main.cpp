@@ -1,10 +1,9 @@
-// Farmacia Bem-Estar - demonstracao do sistema de estoque.
-
 #include "poo/contrato.hpp"
-
 #include "poo/Atendimento.hpp"
+#include "poo/Balcao.hpp"
 #include "poo/Erros.hpp"
 #include "poo/Estoque.hpp"
+#include "poo/Farmacia.hpp"
 #include "poo/MedicamentoControlado.hpp"
 #include "poo/MedicamentoIsento.hpp"
 #include "poo/MedicamentoSobPrescricao.hpp"
@@ -29,11 +28,6 @@ void mostrar(const char* acao, bool ok) {
     std::cout << "  " << acao << ": " << (ok ? "OK" : "RECUSADO") << '\n';
 }
 
-int totalVivos() {
-    return MedicamentoIsento::vivos + MedicamentoSobPrescricao::vivos +
-           MedicamentoControlado::vivos;
-}
-
 void mostrarContadores(const char* momento) {
     std::cout << "  " << momento << ": MedicamentoIsento vivos=" << MedicamentoIsento::vivos
               << " criados=" << MedicamentoIsento::criados << '\n'
@@ -45,18 +39,29 @@ void mostrarContadores(const char* momento) {
               << " criados=" << MedicamentoControlado::criados << '\n';
 }
 
-void mostrarPedido(const Estoque& estoque, const char* rotulo, const std::string& nome,
-                   int quantidade, const std::string& receita) {
-    auto resposta = poo::interpretarPedido(estoque, nome, quantidade, receita);
-    std::cout << "  " << rotulo << " -> ";
-    if (const auto* ok = std::get_if<Dispensacao>(&resposta)) {
-        std::cout << "OK: " << ok->quantidade << " un. de " << ok->produto->getNome() << '\n';
-    } else {
-        std::cout << "RECUSADO: " << poo::descrever(std::get<MotivoRecusa>(resposta)) << '\n';
+class BalcaoTerminal : public poo::Balcao {
+public:
+    void mostrarEstoque(const Estoque& estoque) override {
+        std::cout << estoque << '\n';
     }
+
+    void mostrarDispensacao(const Dispensacao& dispensacao) override {
+        std::cout << "OK: " << dispensacao.quantidade << " un. de "
+                  << dispensacao.produto->getNome() << '\n';
+    }
+
+    void mostrarRecusa(MotivoRecusa motivo) override {
+        std::cout << "RECUSADO: " << poo::descrever(motivo) << '\n';
+    }
+};
+
+void mostrarPedido(poo::Balcao& balcao, const Estoque& estoque, const char* rotulo,
+                   const std::string& nome, int quantidade, const std::string& receita) {
+    std::cout << "  " << rotulo << " -> ";
+    poo::conferirPedido(balcao, estoque, nome, quantidade, receita);
 }
 
-} 
+}
 
 int main() {
     {
@@ -98,12 +103,7 @@ int main() {
     {
         std::cout << "\n=== 4. os templates ===\n";
         Estoque estoque;
-        estoque.adicionar(std::make_unique<MedicamentoIsento>(
-            "Dipirona", "Dipirona sodica", 100, 4.50, "DP2026A", "12/2027"));
-        estoque.adicionar(std::make_unique<MedicamentoIsento>(
-            "Paracetamol", "Paracetamol", 120, 5.20, "PC2026E", "10/2027"));
-        estoque.adicionar(std::make_unique<MedicamentoSobPrescricao>(
-            "Losartana", "Losartana potassica", 80, 9.75, "LS2026C", "08/2028"));
+        poo::abastecer(estoque);
 
         ArmarioDeControlados armario;
         armario.adicionar(std::make_unique<MedicamentoControlado>(
@@ -121,12 +121,13 @@ int main() {
         mostrarContadores("dentro do escopo");
 
         std::cout << "\n=== 5. os erros ===\n";
+        BalcaoTerminal balcao;
         std::cout << "  variant (interpretarPedido):\n";
-        mostrarPedido(estoque, "Dipirona x10, sem receita", "Dipirona", 10, "");
-        mostrarPedido(estoque, "Omeprazol x1, sem receita", "Omeprazol", 1, "");
-        mostrarPedido(estoque, "Paracetamol x0, sem receita", "Paracetamol", 0, "");
-        mostrarPedido(estoque, "Losartana x500, receita REC-020", "Losartana", 500, "REC-020");
-        mostrarPedido(estoque, "Losartana x10, sem receita", "Losartana", 10, "");
+        mostrarPedido(balcao, estoque, "Dipirona x10, sem receita", "Dipirona", 10, "");
+        mostrarPedido(balcao, estoque, "Omeprazol x1, sem receita", "Omeprazol", 1, "");
+        mostrarPedido(balcao, estoque, "Paracetamol x0, sem receita", "Paracetamol", 0, "");
+        mostrarPedido(balcao, estoque, "Losartana x500, receita REC-020", "Losartana", 500, "REC-020");
+        mostrarPedido(balcao, estoque, "Losartana x10, sem receita", "Losartana", 10, "");
 
         std::cout << "  optional (ultimaReceita):\n";
         for (const char* nome : {"Clonazepam", "Amoxicilina"}) {
@@ -151,6 +152,6 @@ int main() {
         }
     }
 
-    std::cout << "vivos=" << totalVivos() << '\n';
+    std::cout << "vivos=" << poo::medicamentosVivos() << '\n';
     return 0;
 }
