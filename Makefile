@@ -1,12 +1,13 @@
 # Makefile fino: so chama o CMake. Quem compila de verdade e o CMakeLists.txt.
 BUILD := build
 EXE   := $(BUILD)/app
+GUI   ?= ON
 
-.PHONY: all roda verifica limpa
+.PHONY: all roda janela verifica limpa
 
 # make: configura e compila
 all:
-	cmake -S . -B $(BUILD) -G "Unix Makefiles"
+	cmake -S . -B $(BUILD) -G "Unix Makefiles" -DFARMACIA_GUI=$(GUI)
 	cmake --build $(BUILD)
 
 # make roda: compila e executa a demonstracao
@@ -27,3 +28,5 @@ verifica: all
 # make limpa: apaga a pasta de compilacao
 limpa:
 	rm -rf $(BUILD)
+janela: all
+	./$(BUILD)/app_gui
