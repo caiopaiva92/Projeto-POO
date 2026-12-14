@@ -62,6 +62,13 @@ public:
         return nullptr;
     }
 
+    template <typename Funcao>
+    void paraCada(Funcao funcao) const {
+        for (const auto& p : *this) {
+            funcao(static_cast<const T&>(*p));
+        }
+    }
+
     double valorTotal() const {
         double total = 0.0;
         for (const auto& p : *this) {

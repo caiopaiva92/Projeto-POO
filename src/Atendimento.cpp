@@ -1,4 +1,5 @@
 #include "poo/Atendimento.hpp"
+#include "poo/Balcao.hpp"
 
 namespace poo {
 
@@ -41,6 +42,16 @@ Dispensacao exigirPedido(const Estoque& estoque, const std::string& nome, int qu
             throw PedidoRecusado(motivo);
     }
     throw PedidoRecusado(motivo);
+}
+
+void conferirPedido(Balcao& balcao, const Estoque& estoque, const std::string& nome,
+                    int quantidade, const std::string& receita) {
+    auto resposta = interpretarPedido(estoque, nome, quantidade, receita);
+    if (const auto* dispensacao = std::get_if<Dispensacao>(&resposta)) {
+        balcao.mostrarDispensacao(*dispensacao);
+    } else {
+        balcao.mostrarRecusa(std::get<MotivoRecusa>(resposta));
+    }
 }
 
 } 
