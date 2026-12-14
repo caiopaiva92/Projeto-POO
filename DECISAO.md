@@ -106,6 +106,90 @@ cc1plus.exe: all warnings being treated as errors
 
 O aviso é o `[-Wswitch]`, que o portão transforma em erro. O `make` parou no primeiro arquivo, mas o `switch` do `descrever()` no `Erros.cpp` daria o mesmo aviso.
 
+
+# Entrega final: a interface em Qt
+
+## 9. O que mudou de lugar?
+
+Três coisas saíram do `main` do terminal e foram para o núcleo. O cadastro dos medicamentos da farmácia virou `abastecer()`, porque o estoque da Farmácia Bem-Estar é o mesmo no terminal e na janela. A conferência do pedido virou `conferirPedido()`: antes era a função `mostrarPedido` do `main` que olhava o `variant` e decidia se mostrava "OK" ou o motivo da recusa, mas a regra de aceitar ou recusar um pedido é da farmácia, não da tela. E a soma dos `vivos` dos três tipos virou `medicamentosVivos()`. O sinal de que esse código estava no lugar errado é que a janela ia precisar de uma cópia dele.
+
+## 10. Por que o núcleo não conhece o Qt?
+
+Porque as regras da farmácia são as mesmas qualquer que seja a tela: o controlado exige receita, não se vende mais do que tem no estoque, um nome não se repete. Isso não muda se o atendimento for no terminal ou numa janela. Na prática: o projeto constrói com a GUI desligada (`make GUI=OFF`) numa máquina sem Qt, o terminal e o `make verifica` continuam funcionando, e um grep por `Q` no núcleo não encontra nada. Se o núcleo incluísse o Qt, quem não tem o Qt instalado não conseguiria nem usar o terminal.
+
+## 11. Quem é dono de quê na janela?
+
+Os widgets são da janela: cada um é criado com `this` como pai, e o Qt apaga todos quando a janela é destruída. Por isso eles são criados com `new` e não têm `delete`. Os medicamentos continuam sendo do `Estoque`, por meio dos `unique_ptr`, e o `Estoque` vive no `main_gui.cpp`. A janela só guarda uma referência para ele (`estoque_`) e não é dona de nenhum medicamento. A lista na tela guarda só o texto da ficha de cada medicamento, refeito a partir do estoque depois de cada dispensação, e nunca o medicamento em si. No `main_gui.cpp`, a janela é declarada depois do estoque, então ela é destruída antes dele e nunca fica apontando para um estoque que já acabou.
+
+## 12. Por que o QWidget vem primeiro?
+
+Porque o moc supõe que a primeira base da classe é a que vem do `QObject`, e o código que ele gera chama coisas dessa primeira base (`staticMetaObject`, `qt_metacast`, `qt_metacall`). Com o `Balcao` primeiro, o moc gerou `poo::Balcao::staticMetaObject`, que não existe, porque o `Balcao` é uma interface da farmácia e não sabe nada do Qt. Foi exatamente o erro da quebra 2.
+
+## O que o compilador disse (Qt)
+
+Mensagens copiadas do meu terminal (MSYS2 UCRT64, comando `make`). Depois de cada quebra eu desfiz a mudança.
+
+### Quebra 1: desligar o moc
+
+Comentei a linha `set(CMAKE_AUTOMOC ON)` no `CMakeLists.txt`.
+
+```
+[100%] Linking CXX executable app_gui.exe
+C:/msys64/ucrt64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: CMakeFiles/app_gui.dir/objects.a(main_gui.cpp.obj):main_gui.cpp:(.rdata$.refptr._ZTV14JanelaFarmacia[.refptr._ZTV14JanelaFarmacia]+0x0): undefined reference to `vtable for JanelaFarmacia'
+collect2.exe: error: ld returned 1 exit status
+make[3]: *** [CMakeFiles/app_gui.dir/build.make:125: app_gui.exe] Error 1
+```
+
+É um erro de link (`ld.exe`), não de compilação. Os arquivos compilaram, mas sem o moc ninguém gerou o código que o `Q_OBJECT` promete, então a tabela virtual da `JanelaFarmacia` ficou faltando. Nesse build também não apareceu a linha "Automatic MOC for target app_gui".
+
+### Quebra 2: inverter a ordem das bases
+
+Troquei para `class JanelaFarmacia : public poo::Balcao, public QWidget`.
+
+```
+In file included from C:/Users/monte/Projeto-POO/build/app_gui_autogen/mocs_compilation.cpp:2:
+C:/Users/monte/Projeto-POO/build/app_gui_autogen/DMHXEJ42XS/moc_JanelaFarmacia.cpp:68:47: error: 'staticMetaObject' is not a member of 'poo::Balcao'
+   68 |     QMetaObject::SuperData::link<poo::Balcao::staticMetaObject>(),
+      |                                               ^~~~~~~~~~~~~~~~
+C:/Users/monte/Projeto-POO/build/app_gui_autogen/DMHXEJ42XS/moc_JanelaFarmacia.cpp:68:64: error: no matching function for call to 'QMetaObject::SuperData::link<<expression error> >()'
+   68 |     QMetaObject::SuperData::link<poo::Balcao::staticMetaObject>(),
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+C:/Users/monte/Projeto-POO/build/app_gui_autogen/DMHXEJ42XS/moc_JanelaFarmacia.cpp: In member function 'virtual void* JanelaFarmacia::qt_metacast(const char*)':
+C:/Users/monte/Projeto-POO/build/app_gui_autogen/DMHXEJ42XS/moc_JanelaFarmacia.cpp:102:25: error: 'qt_metacast' is not a member of 'poo::Balcao'
+  102 |     return poo::Balcao::qt_metacast(_clname);
+      |                         ^~~~~~~~~~~
+C:/Users/monte/Projeto-POO/build/app_gui_autogen/DMHXEJ42XS/moc_JanelaFarmacia.cpp: In member function 'virtual int JanelaFarmacia::qt_metacall(QMetaObject::Call, int, void**)':
+C:/Users/monte/Projeto-POO/build/app_gui_autogen/DMHXEJ42XS/moc_JanelaFarmacia.cpp:107:24: error: 'qt_metacall' is not a member of 'poo::Balcao'
+  107 |     _id = poo::Balcao::qt_metacall(_c, _id, _a);
+      |                        ^~~~~~~~~~~
+```
+
+O erro aparece no arquivo gerado pelo moc (`moc_JanelaFarmacia.cpp`), não no meu código. O moc tratou o `poo::Balcao` como se fosse o `QObject`, porque ele era a primeira base.
+
+### Quebra 3: `std::string` onde o Qt espera `QString`
+
+Acrescentei no `main_gui.cpp` a linha `janela.setWindowTitle(std::string("Farmacia Bem-Estar"));`.
+
+```
+C:/Users/monte/Projeto-POO/gui/main_gui.cpp: In function 'int main(int, char**)':
+C:/Users/monte/Projeto-POO/gui/main_gui.cpp:15:32: error: cannot convert 'std::string' {aka 'std::__cxx11::basic_string<char>'} to 'const QString&'
+   15 |     janela.setWindowTitle(std::string("Farmacia Bem-Estar"));
+      |                                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                                |
+      |                                std::string {aka std::__cxx11::basic_string<char>}
+In file included from C:/msys64/ucrt64/include/qt6/QtWidgets/QWidget:1,
+                 from C:/Users/monte/Projeto-POO/gui/JanelaFarmacia.hpp:7,
+                 from C:/Users/monte/Projeto-POO/gui/main_gui.cpp:1:
+C:/msys64/ucrt64/include/qt6/QtWidgets/qwidget.h:369:25: note: initializing argument 1 of 'void QWidget::setWindowTitle(const QString&)'
+  369 |     void setWindowTitle(const QString &);
+      |                         ^~~~~~~~~~~~~~
+```
+
+O `QString` não aceita `std::string` direto, e o `setWindowTitle` só recebe `QString`. Por isso, na janela, todo texto que vem do núcleo passa por `QString::fromStdString(...)`.
+
+## Erros que aconteceram nessa etapa
+O que ele errou nesta etapa: primeiro mandou o CMake da janela junto com o Bloco A, misturando os blocos, e eu separei em dois commits; e sugeriu colar o `main.cpp` inteiro no Git Bash, o que cortou o texto no meio, e eu colei pelo VS Code.
+
 ## Uso de assistente de IA
 
 Todo o código foi lido, compilado e testado por mim com `make verifica` antes de cada commit. 
@@ -114,3 +198,4 @@ Todo o código foi lido, compilado e testado por mim com `make verifica` antes d
 |---|---|---|
 | 23/11/2026 | Unidade II, Bloco A (R1 a R3) | Montar a estrutura de pastas, o `.gitignore`, o `CMakeLists.txt` com a biblioteca separada e o portão `-Werror`
 | 03/12/2026 | Unidade III (T1 a T4, E1 a E4) | Transformar o `Estoque` no template `Acervo<T>`, as exceções|
+| 13 e 14/12/2026 | Entrega final (Blocos A a C) | Separar o que mudou de lugar para o núcleo (`abastecer`, `conferirPedido`, `medicamentosVivos`), criar a interface `Balcao`, a opção `FARMACIA_GUI` no CMake e no Makefile, e a `JanelaFarmacia`. As três quebras do Qt eu fiz e copiei do meu terminal |

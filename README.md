@@ -10,19 +10,26 @@ Cada tipo de medicamento sai de um jeito diferente. O isento (MIP) sai sem recei
 
 ## Como compilar e rodar
 
-Precisa de CMake 3.16 ou mais novo, compilador com C++17 e make.
+Precisa de CMake 3.16 ou mais novo, compilador com C++17 e make. Para a interface gráfica, precisa também do Qt 6 (Widgets).
 
 ```bash
-make            # configura e compila
-make roda       # compila e roda a demonstração
+make            # configura e compila o terminal (app) e a janela (app_gui)
+make roda       # compila e roda a demonstração no terminal
+make janela     # compila e abre a janela
 make verifica   # compila com -Werror, roda e confere se a última linha é vivos=0
 make limpa      # apaga a pasta build/
+```
+
+Sem o Qt, dá para desligar a interface gráfica:
+
+```bash
+make verifica GUI=OFF
 ```
 
 Ou direto pelo CMake:
 
 ```bash
-cmake -S . -B build
+cmake -S . -B build -DFARMACIA_GUI=OFF
 cmake --build build
 ./build/app
 ```
@@ -39,6 +46,8 @@ cmake --build build
 | `Acervo<T>` | Template: guarda medicamentos do tipo `T` e é dono deles. `Estoque` é `Acervo<Produto>` e `ArmarioDeControlados` é `Acervo<MedicamentoControlado>` | Privada de `std::vector<std::unique_ptr<T>>` |
 | `ContadorDeInstancias<T>` | Template CRTP: conta `vivos` e `criados` de cada concreta | Base protegida, sem `virtual` |
 | `ErroFarmacia`, `PedidoRecusado`, `MedicamentoIndisponivel` | Exceções da farmácia | `ErroFarmacia` deriva de `std::runtime_error`; as outras duas derivam dela |
+| `Balcao` | Interface do balcão de atendimento: mostra o estoque, a dispensação e a recusa. O terminal e a janela implementam | Interface pura |
+| `JanelaFarmacia` | A janela em Qt (pasta `gui/`), que conversa com o núcleo | Pública de `QWidget` (primeiro) e de `Balcao` |
 
 O `include/poo/contrato.hpp` tem os `static_assert` que conferem essa hierarquia quando compila. As respostas sobre as escolhas, as mensagens do compilador e o registro do uso de assistente de IA estão no [DECISAO.md](DECISAO.md).
 
