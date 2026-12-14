@@ -32,7 +32,10 @@ if(FARMACIA_GUI)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
     set(CMAKE_AUTOMOC ON)
 
-    add_executable(app_gui ${CMAKE_SOURCE_DIR}/gui/main_gui.cpp)
+    add_executable(app_gui
+        ${CMAKE_SOURCE_DIR}/gui/main_gui.cpp
+        ${CMAKE_SOURCE_DIR}/gui/JanelaFarmacia.cpp
+        ${CMAKE_SOURCE_DIR}/gui/JanelaFarmacia.hpp)
     target_include_directories(app_gui PRIVATE ${CMAKE_SOURCE_DIR}/gui)
     target_link_libraries(app_gui PRIVATE poo Qt6::Widgets)
     target_compile_options(app_gui PRIVATE ${PORTAO})

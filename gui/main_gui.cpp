@@ -1,11 +1,17 @@
+#include "JanelaFarmacia.hpp"
+
+#include "poo/Estoque.hpp"
+#include "poo/Farmacia.hpp"
+
 #include <QApplication>
-#include <QWidget>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
 
-    QWidget janela;
-    janela.setWindowTitle("Farmacia Bem-Estar");
+    poo::Estoque estoque;
+    poo::abastecer(estoque);
+
+    JanelaFarmacia janela(estoque);
     janela.show();
 
     return app.exec();
